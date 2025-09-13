@@ -1,0 +1,122 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model CryptoCurrency {
+  id        String   @id @default(uuid())
+  name      String
+  symbol    String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  snapshots CryptoSnapshot[]
+  watchlists Watchlist[]
+  alerts    Alert[]
+
+  @@map("cryptocurrencies")
+}
+
+model CryptoSnapshot {
+  id         String   @id @default(uuid())
+  cryptoId   String   @map("crypto_id")
+  price      Decimal  @db.Decimal(20, 8)
+  change24h  Decimal  @map("change_24h") @db.Decimal(10, 4)
+  marketCap  BigInt   @map("market_cap")
+  volume24h  BigInt   @map("volume_24h")
+  rank       Int
+  scrapedAt  DateTime @map("scraped_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  crypto CryptoCurrency @relation(fields: [cryptoId], references: [id], onDelete: Cascade)
+
+  @@index([cryptoId])
+  @@index([scrapedAt])
+  @@index([rank])
+  @@map("crypto_snapshots")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  username  String   @unique
+  password  String
+  firstName String?  @map("first_name")
+  lastName  String?  @map("last_name")
+  role      UserRole @default(USER)
+  isActive  Boolean  @default(true) @map("is_active")
+  emailVerified Boolean @default(false) @map("email_verified")
+  lastLoginAt DateTime? @map("last_login_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  watchlists Watchlist[]
+  alerts     Alert[]
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+  PREMIUM
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  isRevoked Boolean  @default(false) @map("is_revoked")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@map("refresh_tokens")
+}
+
+model Watchlist {
+  id       String   @id @default(uuid())
+  userId   String   @map("user_id")
+  cryptoId String   @map("crypto_id")
+  addedAt  DateTime @default(now()) @map("added_at")
+
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  crypto CryptoCurrency @relation(fields: [cryptoId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, cryptoId])
+  @@index([userId])
+  @@map("watchlists")
+}
+
+model Alert {
+  id             String    @id @default(uuid())
+  userId         String    @map("user_id")
+  cryptoId       String    @map("crypto_id")
+  conditionType  String    @map("condition_type")
+  thresholdValue Decimal   @map("threshold_value") @db.Decimal(20, 8)
+  isActive       Boolean   @default(true) @map("is_active")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  triggeredAt    DateTime? @map("triggered_at")
+
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  crypto CryptoCurrency @relation(fields: [cryptoId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([cryptoId])
+  @@index([isActive])
+  @@map("alerts")
+}
